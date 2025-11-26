@@ -1,0 +1,98 @@
+import cv2, os
+import config
+import time
+from detectors import load_detector, detect_faces
+from preprocess import sharpen
+from svm_train import train_svm
+from svm_predict import load_model, predict
+from dataset_add import add_new_person
+
+def open_camera():
+    if config.USE_IP_CAM:
+        return cv2.VideoCapture(config.CAM_URL)
+    return cv2.VideoCapture(config.CAM_INDEX)
+
+def crop_face(frame, box):
+    x, y, w, h = box
+
+    # shrink stabil: dagu aman, tidak terlalu zoom
+    shrink_w = 0.06
+    shrink_h = 0.02
+
+    nx = int(x + w * shrink_w)
+    ny = int(y + h * shrink_h)
+    nw = int(w * (1 - 2 * shrink_w))
+    nh = int(h * (1 - 2 * shrink_h))
+
+    nx = max(0, nx)
+    ny = max(0, ny)
+    nw = max(1, nw)
+    nh = max(1, nh)
+
+    return frame[ny:ny+nh, nx:nx+nw], (nx, ny, nw, nh)
+
+def main():
+    detector = load_detector()
+    model = load_model() if os.path.exists("models/model_wajah.pkl") else None
+
+    cap = open_camera()
+
+    print("[INFO] Face Recognition SVM Ready")
+    print("[N] Tambah dataset")
+    print("[R] Retrain model")
+    print("[Q] Keluar")
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            continue
+        
+        time.sleep(0.01)
+        cv2.waitKey(23)
+
+        frame = cv2.rotate(frame, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        if config.UNMIRROR_VIEW:
+            frame = cv2.flip(frame, 1)
+
+        show = frame.copy()
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+        faces = detect_faces(detector, gray)
+
+        for (x, y, w, h) in faces:
+            face_crop, (nx, ny, nw, nh) = crop_face(frame, (x, y, w, h))
+
+            if model is not None:
+                name, conf = predict(model, face_crop)
+                label = f"{name} ({conf*100:.1f}%)"
+            else:
+                label = "Unknown"
+
+            cv2.rectangle(show, (nx, ny), (nx+nw, ny+nh), (0,255,0), 2)
+            cv2.putText(show, label, (nx, ny-10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,0), 2)
+
+        cv2.imshow("Face Recognition SVM", show)
+
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord('q'):
+            break
+
+        elif key == ord('n'):
+            name = input("Masukkan nama orang baru: ")
+            add_new_person(cap, detector, name)
+
+            print("[TRAIN] Training model...")
+            model = train_svm()
+            print("[DONE] Training selesai.")
+
+        elif key == ord('r'):
+            print("[TRAIN] Retrain model...")
+            model = train_svm()
+            print("[DONE] Retrain selesai.")
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()

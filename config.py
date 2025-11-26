@@ -20,8 +20,9 @@ IMG_SIZE = (128, 128)
 
 # Camera
 USE_IP_CAM = True
-CAM_URL = "http://192.168.101.134:4747/video"
+CAM_URL = "http://192.168.0.128:4747/video"
 CAM_INDEX = 0
+#CAM_URL = "http://192.168.0.128:4747/video"
 
 # Misc
 UNMIRROR_VIEW = True

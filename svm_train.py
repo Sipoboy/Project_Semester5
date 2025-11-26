@@ -3,36 +3,22 @@ import cv2
 import joblib
 import numpy as np
 import config
+import seaborn as sns
+import matplotlib.pyplot as plt
+
 from sklearn.svm import SVC
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score,
-    classification_report, confusion_matrix, roc_auc_score,
-    roc_curve, auc
+    classification_report, confusion_matrix,
+    roc_auc_score, roc_curve, auc
 )
-from skimage.feature import hog
-from sklearn.preprocessing import label_binarize
-import matplotlib.pyplot as plt
-import seaborn as sns
+from sklearn.preprocessing import LabelEncoder, label_binarize
+
+from ekstraksi_fitur import extract_hog
 
 
 # ======================================================
-# 1. HOG Extractor
-# ======================================================
-def extract_hog(image):
-    image = cv2.resize(image, (128,128))
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-
-    return hog(
-        gray,
-        orientations=9,
-        pixels_per_cell=(8,8),
-        cells_per_block=(2,2),
-        block_norm='L2-Hys'
-    )
-
-
-# ======================================================
-# 2. Load Dataset
+# LOAD DATASET
 # ======================================================
 def load_dataset():
     X_train, y_train = [], []
@@ -63,93 +49,93 @@ def load_dataset():
     return np.array(X_train), np.array(y_train), np.array(X_val), np.array(y_val)
 
 
-# ======================================================
-# 3. Plot Confusion Matrix
-# ======================================================
-def plot_confusion_matrix(cm, labels):
-    plt.figure(figsize=(6,5))
-    sns.heatmap(cm, annot=True, cmap="Blues", fmt="d",
-                xticklabels=labels, yticklabels=labels)
-    plt.title("Confusion Matrix")
-    plt.xlabel("Predicted")
-    plt.ylabel("Actual")
-    plt.show()
-
 
 # ======================================================
-# 4. Plot Metrics Bar Chart
+# SUBPLOT 2x2 (CM, ROC, PR, BAR)
 # ======================================================
-def plot_bar_chart(acc, prec, rec, auc_val):
-    plt.figure(figsize=(6,5))
-    sns.barplot(x=["Acc","Prec","Rec","AUC"], y=[acc, prec, rec, auc_val])
-    plt.ylim(0,1)
-    plt.title("Model Performance Metrics")
-    plt.show()
+def plot_subplots(cm, labels, y_true, y_proba, acc, prec, rec, auc_val):
 
+    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+    fig.suptitle("Face Recognition SVM Evaluation", fontsize=16)
 
-# ======================================================
-# 5. Plot ROC (Auto Binary / Multi-Class)
-# ======================================================
-def plot_roc(y_true, y_proba, classes):
-    n_classes = len(classes)
+    # --- CONFUSION MATRIX ---
+    sns.heatmap(
+        cm, annot=True, cmap="Blues", fmt="d",
+        xticklabels=labels, yticklabels=labels,
+        ax=axes[0, 0]
+    )
+    axes[0, 0].set_title("Confusion Matrix")
 
-    # Binary ROC
-    if n_classes == 2:
-        plt.figure(figsize=(6,5))
-        fpr, tpr, _ = roc_curve(y_true, y_proba[:,1])
-        roc_auc = auc(fpr, tpr)
-
-        plt.plot(fpr, tpr, label=f"AUC = {roc_auc:.4f}")
-        plt.plot([0,1], [0,1], "k--")
-        plt.xlabel("False Positive Rate")
-        plt.ylabel("True Positive Rate")
-        plt.title("Binary ROC Curve")
-        plt.legend()
-        plt.show()
-        return
-
-    # Multi-Class ROC
+    # --- ROC CURVE ---
+    classes = np.arange(len(labels))
     y_bin = label_binarize(y_true, classes=classes)
 
-    plt.figure(figsize=(7,6))
-    for i in range(n_classes):
-        fpr, tpr, _ = roc_curve(y_bin[:,i], y_proba[:,i])
+    for i, name in enumerate(labels):
+        if y_proba.shape[1] <= i: continue
+        fpr, tpr, _ = roc_curve(y_bin[:, i], y_proba[:, i])
         roc_auc = auc(fpr, tpr)
-        plt.plot(fpr, tpr, label=f"{classes[i]} (AUC={roc_auc:.2f})")
+        axes[0, 1].plot(fpr, tpr, label=f"{name} (AUC={roc_auc:.2f})")
 
-    plt.plot([0,1],[0,1],'k--')
-    plt.xlabel("False Positive Rate")
-    plt.ylabel("True Positive Rate")
-    plt.title("ROC Curve (Multi-Class)")
-    plt.legend()
+    axes[0, 1].plot([0,1],[0,1],"k--")
+    axes[0, 1].set_title("ROC Curve")
+    axes[0, 1].legend()
+
+    # --- PRECISION–RECALL PROXY ---
+    for i, name in enumerate(labels):
+        if y_proba.shape[1] <= i: continue
+        fpr, tpr, _ = roc_curve(y_bin[:, i], y_proba[:, i])
+        axes[1, 0].plot(tpr, fpr, label=name)
+
+    axes[1, 0].set_title("Precision–Recall Proxy")
+    axes[1, 0].legend()
+
+    # --- BAR CHART ---
+    axes[1, 1].bar(
+        ["Acc", "Prec", "Rec", "AUC"],
+        [acc, prec, rec, auc_val],
+        color=["#4CAF50", "#2196F3", "#FFC107", "#E91E63"]
+    )
+    axes[1, 1].set_ylim(0, 1)
+    axes[1, 1].set_title("Performance Metrics")
+
+    plt.tight_layout()
     plt.show()
 
 
+
 # ======================================================
-# 6. Train SVM + Evaluate
+# TRAIN FUNCTION
 # ======================================================
 def train_svm():
 
     print("[INFO] Loading dataset...")
     X_train, y_train, X_val, y_val = load_dataset()
 
+    # --- LABEL ENCODER ---
+    encoder = LabelEncoder()
+    y_train_enc = encoder.fit_transform(y_train)
+    y_val_enc   = encoder.transform(y_val)
+
+    labels = list(encoder.classes_)
+
     print("[INFO] Training SVM...")
-    model = SVC(kernel='linear', probability=True)
-    model.fit(X_train, y_train)
+    model = SVC(kernel="linear", probability=True)
+    model.fit(X_train, y_train_enc)
 
     preds = model.predict(X_val)
     probs = model.predict_proba(X_val)
 
-    # Fix: force 2-column proba if only 1 column
+    # --- FIX jika probs hanya 1 kolom ---
     if probs.shape[1] == 1:
         probs = np.hstack([1 - probs, probs])
 
-    acc  = accuracy_score(y_val, preds)
-    prec = precision_score(y_val, preds, average="macro")
-    rec  = recall_score(y_val, preds, average="macro")
+    # --- METRICS ---
+    acc  = accuracy_score(y_val_enc, preds)
+    prec = precision_score(y_val_enc, preds, average="macro")
+    rec  = recall_score(y_val_enc, preds, average="macro")
 
     try:
-        auc_val = roc_auc_score(y_val, probs, multi_class="ovr", average="macro")
+        auc_val = roc_auc_score(y_val_enc, probs, multi_class="ovr", average="macro")
     except:
         auc_val = 0.0
 
@@ -160,25 +146,17 @@ def train_svm():
     print(f"AUC       : {auc_val:.4f}")
 
     print("\n=== CLASSIFICATION REPORT ===")
-    print(classification_report(y_val, preds))
+    print(classification_report(y_val_enc, preds, target_names=labels))
 
-    cm = confusion_matrix(y_val, preds)
-    print("\n=== CONFUSION MATRIX ===")
-    print(cm)
+    # --- CONFUSION MATRIX ---
+    cm = confusion_matrix(y_val_enc, preds)
 
-    # Plot CM
-    labels = sorted(list(set(y_val)))
-    plot_confusion_matrix(cm, labels)
+    # --- SUBPLOT 2×2 ---
+    plot_subplots(cm, labels, y_val_enc, probs, acc, prec, rec, auc_val)
 
-    # Plot ROC (auto binary/multi)
-    plot_roc(y_val, probs, labels)
-
-    # Bar chart
-    plot_bar_chart(acc, prec, rec, auc_val)
-
-    # Save model
+    # --- SAVE MODEL ---
     os.makedirs(config.MODEL_DIR, exist_ok=True)
-    joblib.dump(model, config.MODEL_PATH)
-    print(f"[SAVED] Model disimpan → {config.MODEL_PATH}")
+    joblib.dump((model, encoder), config.MODEL_PATH)
 
-    return model
+    print(f"[SAVED] Model disimpan → {config.MODEL_PATH}")
+    return model, encoder

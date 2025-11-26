@@ -1,4 +1,4 @@
-import cv2, os
+import cv2, os, sys
 import config
 import time
 from detectors import load_detector, detect_faces
@@ -8,9 +8,33 @@ from svm_predict import load_model, predict
 from dataset_add import add_new_person
 
 def open_camera():
-    if config.USE_IP_CAM:
-        return cv2.VideoCapture(config.CAM_URL)
-    return cv2.VideoCapture(config.CAM_INDEX)
+    max_retry = 10      # coba 10x
+    retry = 0
+
+    while retry < max_retry:
+        if config.USE_IP_CAM:
+            cap = cv2.VideoCapture(config.CAM_URL)
+        else:
+            cap = cv2.VideoCapture(config.CAM_INDEX)
+
+        if cap.isOpened():
+            print("[INFO] Kamera berhasil dibuka")
+            return cap
+
+        retry += 1
+        print(f"[WARN] Kamera gagal dibuka. Coba lagi... ({retry}/{max_retry})")
+        time.sleep(1)   # tunggu 1 detik sebelum mencoba lagi
+
+    print("[ERROR] Tidak dapat membuka kamera setelah mencoba 10 kali")
+    sys.exit()
+
+
+def reset_camera(cap):
+    cap.release()
+    time.sleep(1)    
+    new_cap = open_camera()
+    print("Kamera Berhasil Direset")
+    return new_cap
 
 def crop_face(frame, box):
     x, y, w, h = box
@@ -33,7 +57,12 @@ def crop_face(frame, box):
 
 def main():
     detector = load_detector()
-    model = load_model() if os.path.exists("models/model_wajah.pkl") else None
+    model, encoder = load_model() 
+    # Load model saat aplikasi mulai
+    model_bundle = None
+    if model is not None and encoder is not None:
+        model_bundle = (model, encoder)
+
 
     cap = open_camera()
 
@@ -45,6 +74,8 @@ def main():
     while True:
         ret, frame = cap.read()
         if not ret:
+            print("Stream kamera bermasalah, mencoba reconnect")
+            cap = reset_camera(cap)
             continue
         
         time.sleep(0.01)
@@ -62,8 +93,8 @@ def main():
         for (x, y, w, h) in faces:
             face_crop, (nx, ny, nw, nh) = crop_face(frame, (x, y, w, h))
 
-            if model is not None:
-                name, conf = predict(model, face_crop)
+            if model_bundle is not None:
+                name, conf = predict(model_bundle, face_crop)
                 label = f"{name} ({conf*100:.1f}%)"
             else:
                 label = "Unknown"
@@ -85,11 +116,16 @@ def main():
             print("[TRAIN] Training model...")
             model = train_svm()
             print("[DONE] Training selesai.")
+            
+            cap = reset_camera(cap)
 
         elif key == ord('r'):
             print("[TRAIN] Retrain model...")
-            model = train_svm()
+            model, encoder = train_svm()
+            model_bundle = (model, encoder)
             print("[DONE] Retrain selesai.")
+            
+            cap = reset_camera(cap)
 
     cap.release()
     cv2.destroyAllWindows()

@@ -6,6 +6,10 @@ from preprocess import sharpen
 from svm_train import train_svm
 from svm_predict import load_model, predict
 from dataset_add import add_new_person
+from matplotlib import pyplot as plt
+
+
+
 
 def open_camera():
     max_retry = 10      # coba 10x

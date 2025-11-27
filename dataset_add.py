@@ -57,7 +57,7 @@ def add_new_person(cap, detector, name, total=100):
                         (nx, ny-10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0,255,0), 2)
 
             if not blur and time.time() - last > 0.22:
-                filename = f"{saved:04d}.jpg"
+                filename = f"{saved:04d}.png"
                 target = save_train if saved % 10 < 8 else save_val
                 cv2.imwrite(os.path.join(target, filename), face)
 

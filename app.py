@@ -118,7 +118,8 @@ def main():
             add_new_person(cap, detector, name)
 
             print("[TRAIN] Training model...")
-            model = train_svm()
+            model, encoder = train_svm()
+            model_bundle = (model, encoder)
             print("[DONE] Training selesai.")
             
             cap = reset_camera(cap)

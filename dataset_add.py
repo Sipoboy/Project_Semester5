@@ -2,6 +2,7 @@ import cv2, os, time
 import config
 from preprocess import is_blurry, sharpen
 from detectors import detect_faces
+from segmentasi import grabcut_face
 
 def crop_face(frame, box):
     x, y, w, h = box
@@ -49,8 +50,8 @@ def add_new_person(cap, detector, name, total=100):
             face, (nx, ny, nw, nh) = crop_face(frame, faces[0])
 
             face = sharpen(face)
-
             blur, blur_val = is_blurry(face)
+            face = grabcut_face(face)
 
             cv2.rectangle(show, (nx, ny), (nx+nw, ny+nh), (0,255,0), 2)
             cv2.putText(show, f"{saved}/{total} blur={blur_val:.1f}",

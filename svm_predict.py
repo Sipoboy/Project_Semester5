@@ -5,6 +5,7 @@ from skimage.feature import hog
 import config
 from ekstraksi_fitur import extract_hog
 from preprocess import sharpen
+from segmentasi import grabcut_face
 
 
 def load_model():
@@ -20,6 +21,8 @@ def predict(model_bundle, face, thresh=0.55):
     model, encoder = model_bundle
     # Preprocess
     face = sharpen(face)
+    
+    face = grabcut_face(face)
     #ekstraksi fitur HOG
     feat = extract_hog(face).reshape(1, -1)
     #prediksi kelas encode dan probabilitas

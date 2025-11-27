@@ -4,7 +4,7 @@ import os
 ROOT_DIR = r"D:\Project smt5\face_recog_svm"
 
 # Dataset
-DATASET_DIR = os.path.join(ROOT_DIR, "dataset")
+DATASET_DIR = os.path.join(ROOT_DIR, "dataset_segmented")
 TRAIN_DIR   = os.path.join(DATASET_DIR, "train")
 VAL_DIR     = os.path.join(DATASET_DIR, "val")
 
@@ -20,7 +20,7 @@ IMG_SIZE = (128, 128)
 
 # Camera
 USE_IP_CAM = True
-CAM_URL = "http://192.168.1.7:4747/video"
+CAM_URL = "http://192.168.0.128:4747/video"
 CAM_INDEX = 0
 #CAM_URL = "http://192.168.0.128:4747/video"
 

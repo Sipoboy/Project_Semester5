@@ -1,12 +1,8 @@
-import numpy as np
 import cv2
-import cv2
-from matplotlib import image
-import numpy as np
 import config
 
 def sharpen(img):
-    g = cv2.GaussianBlur(img, (0, 0), 1.0)
+    g = cv2.GaussianBlur(img, (3, 3), 1.0)
     return cv2.addWeighted(img, 1.5, g, -0.5, 0)
 
 def is_blurry(img):

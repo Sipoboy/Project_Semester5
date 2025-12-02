@@ -2,13 +2,9 @@ import cv2, os, sys
 import config
 import time
 from detectors import load_detector, detect_faces
-from preprocess import sharpen
 from svm_train import train_svm
 from svm_predict import load_model, predict
 from dataset_add import add_new_person
-from matplotlib import pyplot as plt
-
-
 
 
 def open_camera():
@@ -44,20 +40,20 @@ def crop_face(frame, box):
     x, y, w, h = box
 
     # shrink stabil: dagu aman, tidak terlalu zoom
-    shrink_w = 0.06
-    shrink_h = 0.02
+    # shrink_w = 0.06
+    # shrink_h = 0.02
 
-    nx = int(x + w * shrink_w)
-    ny = int(y + h * shrink_h)
-    nw = int(w * (1 - 2 * shrink_w))
-    nh = int(h * (1 - 2 * shrink_h))
+    # nx = int(x + w * shrink_w)
+    # ny = int(y + h * shrink_h)
+    # nw = int(w * (1 - 2 * shrink_w))
+    # nh = int(h * (1 - 2 * shrink_h))
 
-    nx = max(0, nx)
-    ny = max(0, ny)
-    nw = max(1, nw)
-    nh = max(1, nh)
+    # nx = max(0, nx)
+    # ny = max(0, ny)
+    # nw = max(1, nw)
+    # nh = max(1, nh)
 
-    return frame[ny:ny+nh, nx:nx+nw], (nx, ny, nw, nh)
+    return frame[y:y+h, x:x+w], (x, y, w, h)
 
 def main():
     detector = load_detector()

@@ -63,7 +63,7 @@ def main():
     print("\n=== SEGMENTASI DATASET (GrabCut) ===")
 
     print("\n[TRAIN]")
-    process_folder(config.TRAIN_DIR, TRAIN_DIR)
+    process_folder(config.TRqAIN_DIR, TRAIN_DIR)
 
     print("\n[VAL]")
     process_folder(config.VAL_DIR, VAL_DIR)

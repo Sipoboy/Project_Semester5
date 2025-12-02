@@ -7,20 +7,20 @@ from segmentasi import grabcut_face
 def crop_face(frame, box):
     x, y, w, h = box
 
-    shrink_w = 0.06
-    shrink_h = 0.02
+    # shrink_w = 0.06
+    # shrink_h = 0.02
 
-    nx = int(x + w * shrink_w)
-    ny = int(y + h * shrink_h)
-    nw = int(w * (1 - 2 * shrink_w))
-    nh = int(h * (1 - 2 * shrink_h))
+    # nx = int(x + w * shrink_w)
+    # ny = int(y + h * shrink_h)
+    # nw = int(w * (1 - 2 * shrink_w))
+    # nh = int(h * (1 - 2 * shrink_h))
 
-    nx = max(0, nx)
-    ny = max(0, ny)
-    nw = max(1, nw)
-    nh = max(1, nh)
+    # nx = max(0, nx)
+    # ny = max(0, ny)
+    # nw = max(1, nw)
+    # nh = max(1, nh)
 
-    return frame[ny:ny+nh, nx:nx+nw], (nx, ny, nw, nh)
+    return frame[y:y+h, x:x+w], (x, y, w, h)
 
 def add_new_person(cap, detector, name, total=100):
     save_train = os.path.join(config.TRAIN_DIR, name)

@@ -1,4 +1,3 @@
-import cv2
 import joblib
 import numpy as np
 from skimage.feature import hog
@@ -17,12 +16,12 @@ def load_model():
         print(f"[ERROR] Gagal memuat model dan encoder: {e}")
         return None, None
 
-def predict(model_bundle, face, thresh=0.55):
+def predict(model_bundle, face, thresh=0.50):
     model, encoder = model_bundle
     # Preprocess
     face = sharpen(face)
     
-    face = grabcut_face(face)
+    # face = grabcut_face(face)
     #ekstraksi fitur HOG
     feat = extract_hog(face).reshape(1, -1)
     #prediksi kelas encode dan probabilitas
